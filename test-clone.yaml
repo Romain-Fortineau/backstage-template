@@ -1,0 +1,51 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: add-composant
+  title: Ajout de nouveau composant sur un projet existant
+  description: Ajout de nouveau composant sur un projet existant
+spec:
+  owner: default/guest
+  type: service
+  parameters:
+    - title: Choisi le projet
+      required:
+        - repoUrl
+        - branch
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+        branch:
+          title: branch
+          type: string
+          description: Branche ou va etre push le composants
+          ui:autofocus: true
+          default: main
+          ui:options:
+            rows: 5
+
+  steps:
+
+    - id: execute_shell_command
+      name: Exécuter une commande Git
+      action: run:sh
+      input:
+        command: git 
+        args:
+          - clone
+          - ${{ parameters.repoUrl }} 
+          - ./generated
+
+    - id: publish
+      name: Publier le Fichier sur github dans le repo demander
+      action: github:repo:push
+      input:
+        gitCommitMessage: 'Push new components'
+        sourcePath: ./generated/
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: 'test'
