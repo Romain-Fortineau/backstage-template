@@ -1,51 +1,146 @@
 apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template
 metadata:
-  name: add-composant
-  title: Ajout de nouveau composant sur un projet existant
-  description: Ajout de nouveau composant sur un projet existant
+  name: creation-zp-test-git
+  title: Creation d une zp template git
+  description: Création d'un zp
 spec:
   owner: default/guest
   type: service
   parameters:
-    - title: Choisi le projet
+    - title: Choix du projet
       required:
-        - repoUrl
+        - projet_name
         - branch
+        - app_name
       properties:
-        repoUrl:
-          title: Repository Location
+        projet_name:
+          title: Nom du projet
           type: string
-          ui:field: RepoUrlPicker
-          ui:options:
-            allowedHosts:
-              - github.com
-        branch:
-          title: branch
-          type: string
-          description: Branche ou va etre push le composants
+          description: Nom du projet
           ui:autofocus: true
+        branch:
+          title: Branche pour le push
+          type: string
+          description: Branche où sera pushé le composant
           default: main
           ui:options:
             rows: 5
+        app_name:
+          title: Nom de l'application
+          type: string
+          description: Nom de l'application
+          
+    - title: Liste des environnements
+      description: Liste des environnements à configurer
+      type: object
+      properties:
+        envs:
+          type: array
+          title: Env
+          items:
+            title: Environnement
+            type: object
+            required:
+              - cluster
+              - sous_cluster
+            properties:
+              cluster:
+                type: string
+                title: Nom du cluster
+              sous_cluster:
+                type: string
+                title: Nom du sous-cluster
+      uiSchema:
+        "ui:options":
+          orderable: true
+          addable: true
+          removable: true
 
+    - title: Liste des composants
+      description: Liste des composants
+      type: object
+      properties:
+        components:
+          type: array
+          title: Composants
+          items:
+            oneOf:
+              - title: Chart
+                type: object
+                required:
+                  - composantName
+                  - name
+                  - version
+                  - typeComposant
+                properties:
+                  composantName:
+                    type: string
+                    title: Nom du composant
+                  name:
+                    type: string
+                    title: Nom du chart
+                  version:
+                    type: string
+                    title: Version du chart
+                  typeComposant:
+                    const: "chart"
+                    type: string
+                    ui:widget: hidden
+  
+              - title: Yaml
+                type: object
+                required:
+                  - composantName
+                  - name
+                  - fichier
+                  - typeComposant
+                properties:
+                  composantName:
+                    type: string
+                    title: Nom du composant
+                  name:
+                    type: string
+                    title: Nom du fichier
+                  fichier:
+                    type: string
+                    title: Contenu du fichier
+                    ui:widget: textarea
+                  typeComposant:
+                    const: "yaml"
+                    type: string
+                    ui:widget: hidden
+      uiSchema:
+        components:
+          "ui:options":
+            orderable: true
+            addable: true
+            removable: true
   steps:
 
-    - id: execute_shell_command
-      name: Exécuter une commande Git
-      action: run:sh
+    - id: debugParam
+      name: Debug extract
+      action: debug:log
       input:
-        command: git 
-        args:
-          - clone
-          - ${{ parameters.repoUrl }} 
-          - ./generated
+        message: ${{ parameters.components | dump }}
 
-    - id: publish
-      name: Publier le Fichier sur github dans le repo demander
-      action: github:repo:push
+    - id: callAPI
+      name: Fetch API
+      action: http:backstage:request
       input:
-        gitCommitMessage: 'Push new components'
-        sourcePath: ./generated/
-        repoUrl: ${{ parameters.repoUrl }}
-        defaultBranch: 'test'
+        method: POST
+        path: proxy/n8n/webhook-test/b85c56e2-fd2a-4329-ba99-12ac0c7f081e
+        headers:
+          Content-Type: application/json
+        body:
+          branch: ${{ parameters.branch }}
+          nameApp: ${{ parameters.app_name }}
+          projetApp: ${{ parameters.projet_name }}
+          envs: ${{ parameters.envs }}
+          components: ${{ parameters.components }}
+    
+    - id: debugExtract
+      name: Debug extract
+      action: debug:log
+      input:
+        message: ${{ steps.callAPI.output | dump }}
